@@ -1,0 +1,38 @@
+name: Update banner stats
+
+on:
+  schedule:
+    - cron: '17 6 * * *'     # daily, 06:17 UTC
+  workflow_dispatch:          # also lets you run it from the Actions tab
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Regenerate banner
+        run: python tools/banner/generate.py
+        env:
+          PYTHONDONTWRITEBYTECODE: '1'
+          # Optional: add a repo secret STATS_TOKEN (a PAT with read:user) to also count private commits.
+          STATS_TOKEN: ${{ secrets.STATS_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Commit if changed
+        run: |
+          if git diff --quiet -- assets/header.svg tools/banner/stats.json; then
+            echo "No changes."; exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/header.svg tools/banner/stats.json
+          git commit -m "chore: refresh banner stats"
+          git push
